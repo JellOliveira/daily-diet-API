@@ -88,4 +88,23 @@ export async function mealsRoutes(app: FastifyInstance) {
 
     return reply.status(204).send()
   })
+
+  app.delete('/:mealId', async (request, reply) => {
+    const paramsSchema = z.object({ mealId: z.string().uuid() })
+    const { mealId } = paramsSchema.parse(request.params)
+
+    const meal = await knex('meals').where({ id: mealId }).first()
+
+    if (!meal) {
+      return reply.status(404).send({ error: 'Meal not found.' })
+    }
+
+    if (meal.user_id !== request.user!.id) {
+      return reply.status(403).send({ error: 'Forbidden.' })
+    }
+
+    await knex('meals').where({ id: mealId }).delete()
+
+    return reply.status(204).send()
+  })
 }
