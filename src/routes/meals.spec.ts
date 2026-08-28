@@ -267,4 +267,38 @@ describe('Meals routes', () => {
 
     expect(response.status).toBe(403)
   })
+
+  it('should return the diet metrics for the authenticated user', async () => {
+    const { cookies } = await createAuthenticatedUser()
+
+    const meals = [
+      { name: 'Meal 1', is_on_diet: true, date_time: '2026-08-28T06:00:00.000Z' },
+      { name: 'Meal 2', is_on_diet: true, date_time: '2026-08-28T09:00:00.000Z' },
+      { name: 'Meal 3', is_on_diet: false, date_time: '2026-08-28T12:00:00.000Z' },
+      { name: 'Meal 4', is_on_diet: true, date_time: '2026-08-28T15:00:00.000Z' },
+      { name: 'Meal 5', is_on_diet: true, date_time: '2026-08-28T18:00:00.000Z' },
+      { name: 'Meal 6', is_on_diet: true, date_time: '2026-08-28T21:00:00.000Z' },
+    ]
+
+    for (const meal of meals) {
+      await request(app.server).post('/meals').set('Cookie', cookies).send({
+        name: meal.name,
+        description: 'test meal',
+        date_time: meal.date_time,
+        is_on_diet: meal.is_on_diet,
+      })
+    }
+
+    const response = await request(app.server)
+      .get('/meals/metrics')
+      .set('Cookie', cookies)
+
+    expect(response.status).toBe(200)
+    expect(response.body).toEqual({
+      totalMeals: 6,
+      totalMealsOnDiet: 5,
+      totalMealsOffDiet: 1,
+      bestOnDietSequence: 3,
+    })
+  })
 })

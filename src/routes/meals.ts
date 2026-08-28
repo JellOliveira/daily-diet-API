@@ -38,6 +38,35 @@ export async function mealsRoutes(app: FastifyInstance) {
     return { meals }
   })
 
+  app.get('/metrics', async (request) => {
+    const meals = await knex('meals')
+      .where({ user_id: request.user!.id })
+      .orderBy('date_time')
+
+    const totalMeals = meals.length
+    const totalMealsOnDiet = meals.filter((meal) => meal.is_on_diet).length
+    const totalMealsOffDiet = totalMeals - totalMealsOnDiet
+
+    let bestOnDietSequence = 0
+    let currentSequence = 0
+
+    for (const meal of meals) {
+      if (meal.is_on_diet) {
+        currentSequence += 1
+        bestOnDietSequence = Math.max(bestOnDietSequence, currentSequence)
+      } else {
+        currentSequence = 0
+      }
+    }
+
+    return {
+      totalMeals,
+      totalMealsOnDiet,
+      totalMealsOffDiet,
+      bestOnDietSequence,
+    }
+  })
+
   app.get('/:mealId', async (request, reply) => {
     const paramsSchema = z.object({ mealId: z.string().uuid() })
     const { mealId } = paramsSchema.parse(request.params)
