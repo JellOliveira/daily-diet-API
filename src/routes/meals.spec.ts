@@ -49,4 +49,36 @@ describe('Meals routes', () => {
 
     expect(response.status).toBe(201)
   })
+
+  it('should list only the meals belonging to the authenticated user', async () => {
+    const { cookies: userACookies } = await createAuthenticatedUser()
+
+    await request(app.server).post('/meals').set('Cookie', userACookies).send({
+      name: 'User A meal',
+      description: 'Belongs to user A',
+      date_time: '2026-08-28T08:00:00.000Z',
+      is_on_diet: true,
+    })
+
+    const userBResponse = await request(app.server).post('/users').send({
+      name: 'Jane Doe',
+      email: 'jane@example.com',
+    })
+    const userBCookies = userBResponse.headers['set-cookie']
+
+    await request(app.server).post('/meals').set('Cookie', userBCookies).send({
+      name: 'User B meal',
+      description: 'Belongs to user B',
+      date_time: '2026-08-28T09:00:00.000Z',
+      is_on_diet: false,
+    })
+
+    const listResponse = await request(app.server)
+      .get('/meals')
+      .set('Cookie', userACookies)
+
+    expect(listResponse.status).toBe(200)
+    expect(listResponse.body.meals).toHaveLength(1)
+    expect(listResponse.body.meals[0].name).toBe('User A meal')
+  })
 })
