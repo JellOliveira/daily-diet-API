@@ -22,4 +22,31 @@ describe('Meals routes', () => {
 
     expect(response.status).toBe(401)
   })
+
+  async function createAuthenticatedUser() {
+    const createUserResponse = await request(app.server).post('/users').send({
+      name: 'John Doe',
+      email: 'john@example.com',
+    })
+
+    const cookies = createUserResponse.headers['set-cookie']
+
+    return { cookies }
+  }
+
+  it('should be able to create a new meal', async () => {
+    const { cookies } = await createAuthenticatedUser()
+
+    const response = await request(app.server)
+      .post('/meals')
+      .set('Cookie', cookies)
+      .send({
+        name: 'Breakfast',
+        description: 'Oatmeal and fruit',
+        date_time: '2026-08-28T08:00:00.000Z',
+        is_on_diet: true,
+      })
+
+    expect(response.status).toBe(201)
+  })
 })

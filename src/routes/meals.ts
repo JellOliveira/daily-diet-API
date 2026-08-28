@@ -1,9 +1,34 @@
+import { randomUUID } from 'node:crypto'
 import { FastifyInstance } from 'fastify'
+import { z } from 'zod'
 import { checkSessionIdExists } from '../middlewares/check-session-id-exists'
 import { knex } from '../database'
 
 export async function mealsRoutes(app: FastifyInstance) {
   app.addHook('preHandler', checkSessionIdExists)
+
+  app.post('/', async (request, reply) => {
+    const createMealBodySchema = z.object({
+      name: z.string(),
+      description: z.string(),
+      date_time: z.coerce.date(),
+      is_on_diet: z.boolean(),
+    })
+
+    const { name, description, date_time, is_on_diet } =
+      createMealBodySchema.parse(request.body)
+
+    await knex('meals').insert({
+      id: randomUUID(),
+      user_id: request.user!.id,
+      name,
+      description,
+      date_time: date_time.toISOString(),
+      is_on_diet,
+    })
+
+    return reply.status(201).send()
+  })
 
   app.get('/', async (request) => {
     const meals = await knex('meals')
