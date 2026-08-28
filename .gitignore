@@ -1,0 +1,11 @@
+.claude/
+docs/superpowers/
+node_modules/
+.env
+.env.test
+build/
+dist/
+*.log
+thunder-tests/
+*.sqlite
+*.db
