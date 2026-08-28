@@ -54,4 +54,38 @@ export async function mealsRoutes(app: FastifyInstance) {
 
     return { meal }
   })
+
+  app.put('/:mealId', async (request, reply) => {
+    const paramsSchema = z.object({ mealId: z.string().uuid() })
+    const { mealId } = paramsSchema.parse(request.params)
+
+    const updateMealBodySchema = z.object({
+      name: z.string(),
+      description: z.string(),
+      date_time: z.coerce.date(),
+      is_on_diet: z.boolean(),
+    })
+
+    const { name, description, date_time, is_on_diet } =
+      updateMealBodySchema.parse(request.body)
+
+    const meal = await knex('meals').where({ id: mealId }).first()
+
+    if (!meal) {
+      return reply.status(404).send({ error: 'Meal not found.' })
+    }
+
+    if (meal.user_id !== request.user!.id) {
+      return reply.status(403).send({ error: 'Forbidden.' })
+    }
+
+    await knex('meals').where({ id: mealId }).update({
+      name,
+      description,
+      date_time: date_time.toISOString(),
+      is_on_diet,
+    })
+
+    return reply.status(204).send()
+  })
 }

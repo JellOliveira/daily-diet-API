@@ -142,4 +142,73 @@ describe('Meals routes', () => {
 
     expect(response.status).toBe(403)
   })
+
+  it('should be able to update a meal', async () => {
+    const { cookies } = await createAuthenticatedUser()
+
+    await request(app.server).post('/meals').set('Cookie', cookies).send({
+      name: 'Breakfast',
+      description: 'Oatmeal and fruit',
+      date_time: '2026-08-28T08:00:00.000Z',
+      is_on_diet: true,
+    })
+
+    const listResponse = await request(app.server)
+      .get('/meals')
+      .set('Cookie', cookies)
+    const mealId = listResponse.body.meals[0].id
+
+    const response = await request(app.server)
+      .put(`/meals/${mealId}`)
+      .set('Cookie', cookies)
+      .send({
+        name: 'Breakfast (updated)',
+        description: 'Oatmeal, fruit and coffee',
+        date_time: '2026-08-28T08:30:00.000Z',
+        is_on_diet: false,
+      })
+
+    expect(response.status).toBe(204)
+
+    const getResponse = await request(app.server)
+      .get(`/meals/${mealId}`)
+      .set('Cookie', cookies)
+
+    expect(getResponse.body.meal.name).toBe('Breakfast (updated)')
+    expect(getResponse.body.meal.is_on_diet).toBe(0)
+  })
+
+  it('should return 403 when updating a meal that belongs to another user', async () => {
+    const { cookies: userACookies } = await createAuthenticatedUser()
+
+    await request(app.server).post('/meals').set('Cookie', userACookies).send({
+      name: 'User A meal',
+      description: 'Belongs to user A',
+      date_time: '2026-08-28T08:00:00.000Z',
+      is_on_diet: true,
+    })
+
+    const listResponse = await request(app.server)
+      .get('/meals')
+      .set('Cookie', userACookies)
+    const mealId = listResponse.body.meals[0].id
+
+    const userBResponse = await request(app.server).post('/users').send({
+      name: 'Jane Doe',
+      email: 'jane@example.com',
+    })
+    const userBCookies = userBResponse.headers['set-cookie']
+
+    const response = await request(app.server)
+      .put(`/meals/${mealId}`)
+      .set('Cookie', userBCookies)
+      .send({
+        name: 'Hijacked',
+        description: 'Should not work',
+        date_time: '2026-08-28T08:00:00.000Z',
+        is_on_diet: false,
+      })
+
+    expect(response.status).toBe(403)
+  })
 })
