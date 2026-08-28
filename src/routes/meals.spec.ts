@@ -81,4 +81,65 @@ describe('Meals routes', () => {
     expect(listResponse.body.meals).toHaveLength(1)
     expect(listResponse.body.meals[0].name).toBe('User A meal')
   })
+
+  it('should be able to view a single meal', async () => {
+    const { cookies } = await createAuthenticatedUser()
+
+    await request(app.server).post('/meals').set('Cookie', cookies).send({
+      name: 'Breakfast',
+      description: 'Oatmeal and fruit',
+      date_time: '2026-08-28T08:00:00.000Z',
+      is_on_diet: true,
+    })
+
+    const listResponse = await request(app.server)
+      .get('/meals')
+      .set('Cookie', cookies)
+    const mealId = listResponse.body.meals[0].id
+
+    const response = await request(app.server)
+      .get(`/meals/${mealId}`)
+      .set('Cookie', cookies)
+
+    expect(response.status).toBe(200)
+    expect(response.body.meal.name).toBe('Breakfast')
+  })
+
+  it('should return 404 when viewing a meal that does not exist', async () => {
+    const { cookies } = await createAuthenticatedUser()
+
+    const response = await request(app.server)
+      .get('/meals/8ff8fb87-3b0f-4a3f-8f3e-000000000000')
+      .set('Cookie', cookies)
+
+    expect(response.status).toBe(404)
+  })
+
+  it('should return 403 when viewing a meal that belongs to another user', async () => {
+    const { cookies: userACookies } = await createAuthenticatedUser()
+
+    await request(app.server).post('/meals').set('Cookie', userACookies).send({
+      name: 'User A meal',
+      description: 'Belongs to user A',
+      date_time: '2026-08-28T08:00:00.000Z',
+      is_on_diet: true,
+    })
+
+    const listResponse = await request(app.server)
+      .get('/meals')
+      .set('Cookie', userACookies)
+    const mealId = listResponse.body.meals[0].id
+
+    const userBResponse = await request(app.server).post('/users').send({
+      name: 'Jane Doe',
+      email: 'jane@example.com',
+    })
+    const userBCookies = userBResponse.headers['set-cookie']
+
+    const response = await request(app.server)
+      .get(`/meals/${mealId}`)
+      .set('Cookie', userBCookies)
+
+    expect(response.status).toBe(403)
+  })
 })
